@@ -38,6 +38,8 @@ cp .env.example .env        # Windows: copy .env.example .env
 Edit `.env`:
 - `MONGODB_URI` — your Atlas string or `mongodb://127.0.0.1:27017/cinevault`
 - `ADMIN_PASSWORD` — your admin password (12+ characters for production)
+- `OMDB_API_KEY` — optional; enables IMDb ratings and vote counts
+- `TMDB_API_KEY` or `TMDB_READ_ACCESS_TOKEN` — optional; enables TMDB metadata lookup
 
 Then:
 ```bash
