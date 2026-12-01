@@ -322,7 +322,8 @@ app.get('/api/tmdb/status', (_req, res) => {
     configured: Boolean(TMDB_API_KEY || TMDB_READ_ACCESS_TOKEN),
     lastSync: lastTmdbSyncAt ? new Date(lastTmdbSyncAt).toISOString() : null,
     intervalHours: 12,
-    source: 'TMDB metadata and posters only'
+    imdbConfigured: Boolean(OMDB_API_KEY),
+    source: 'TMDB metadata and posters; IMDb ratings via OMDb when configured'
   });
 });
 
