@@ -5,7 +5,8 @@ const title = document.getElementById("resultsTitle");
 let movies = [];
 let activeCategory = "All";
 let searchTerm = "";
-let ratingRefreshAttempted = false;
+let ratingRefreshAttempts = 0;
+let ratingRefreshTimer = null;
 
 const safe = value => String(value ?? "").replace(/[&<>"']/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -125,12 +126,23 @@ async function loadMovies() {
       : "Catalogue is connected, but no titles are saved yet";
     render();
 
-    // IMDb ratings are warmed by the backend in the background. Refresh once
-    // after the first fast catalogue response so badges can appear without
-    // keeping the initial page load waiting on OMDb.
-    if (!ratingRefreshAttempted && movies.length && !movies.some(movie => movie.imdbRating)) {
-      ratingRefreshAttempted = true;
-      setTimeout(loadMovies, 12000);
+    // The API warms IMDb ratings asynchronously. Poll briefly so badges appear
+    // as soon as OMDb responses have populated the backend cache.
+    if (ratingRefreshTimer) clearTimeout(ratingRefreshTimer);
+    if (movies.length && !movies.some(movie => movie.imdbRating) && ratingRefreshAttempts < 8) {
+      ratingRefreshAttempts += 1;
+      ratingRefreshTimer = setTimeout(loadMovies, 5000);
+    } else if (movies.some(movie => movie.imdbRating)) {
+      ratingRefreshAttempts = 0;
+      status.textContent = movies.length + " titles loaded · IMDb ratings available";
+    } else {
+      try {
+        const metaResponse = await fetch(API_BASE + "/api/tmdb/status", { headers: { Accept: "application/json" } });
+        const metaStatus = metaResponse.ok ? await metaResponse.json() : null;
+        if (metaStatus && metaStatus.imdbConfigured === false) {
+          status.textContent = movies.length + " titles loaded · Add OMDB_API_KEY on Render to show IMDb ratings";
+        }
+      } catch (_) { /* Keep the catalogue usable if metadata status is unavailable. */ }
     }
   } catch (error) {
     movies = [];
