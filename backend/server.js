@@ -218,56 +218,95 @@ function maybeSyncTmdb() {
   }
 }
 
+async function fetchOmdbMetadata(title, year, imdbID = '') {
+  if (!OMDB_API_KEY || !title) return {};
+  const url = new URL('https://www.omdbapi.com/');
+  url.searchParams.set('apikey', OMDB_API_KEY);
+  if (imdbID) url.searchParams.set('i', imdbID);
+  else {
+    url.searchParams.set('t', String(title).trim());
+    if (year && /^\\d{4}$/.test(String(year))) url.searchParams.set('y', String(year));
+  }
+  const response = await fetch(url, { headers: { accept: 'application/json' } });
+  if (!response.ok) throw new Error('OMDb HTTP ' + response.status);
+  const data = await response.json();
+  if (data.Response !== 'True') return {};
+  return {
+    imdbID: data.imdbID && data.imdbID !== 'N/A' ? data.imdbID : imdbID,
+    imdbRating: data.imdbRating && data.imdbRating !== 'N/A' ? data.imdbRating : '',
+    imdbVotes: data.imdbVotes && data.imdbVotes !== 'N/A' ? data.imdbVotes : '',
+    year: String(data.Year || year || '').slice(0, 4),
+    poster: data.Poster && data.Poster !== 'N/A' ? data.Poster : '',
+    synopsis: data.Plot && data.Plot !== 'N/A' ? data.Plot : '',
+    runtime: data.Runtime && data.Runtime !== 'N/A' ? Number.parseInt(data.Runtime, 10) || null : null
+  };
+}
+
 async function fetchMovieMetadata(title, year) {
-  if (!TMDB_API_KEY && !TMDB_READ_ACCESS_TOKEN) return {};
-  const headers = { accept: 'application/json' };
-  if (TMDB_READ_ACCESS_TOKEN) headers.Authorization = `Bearer ${TMDB_READ_ACCESS_TOKEN}`;
-  const searchUrl = new URL('https://api.themoviedb.org/3/search/movie');
-  searchUrl.searchParams.set('query', String(title || '').slice(0, 120));
-  searchUrl.searchParams.set('include_adult', 'false');
-  searchUrl.searchParams.set('language', 'en-US');
-  searchUrl.searchParams.set('region', 'IN');
-  if (year && /^\\d{4}$/.test(String(year))) searchUrl.searchParams.set('year', String(year));
-  if (TMDB_API_KEY) searchUrl.searchParams.set('api_key', TMDB_API_KEY);
-  const searchResponse = await fetch(searchUrl, { headers });
-  if (!searchResponse.ok) throw new Error('TMDB search HTTP ' + searchResponse.status);
-  const matches = (await searchResponse.json()).results || [];
-  if (!matches.length) return {};
-  const picked = matches[0];
-  const detailUrl = new URL(`https://api.themoviedb.org/3/movie/${picked.id}`);
-  detailUrl.searchParams.set('append_to_response', 'credits,external_ids');
-  detailUrl.searchParams.set('language', 'en-US');
-  if (TMDB_API_KEY) detailUrl.searchParams.set('api_key', TMDB_API_KEY);
-  const detailResponse = await fetch(detailUrl, { headers });
-  if (!detailResponse.ok) throw new Error('TMDB details HTTP ' + detailResponse.status);
-  const detail = await detailResponse.json();
-  const imdbID = detail.external_ids?.imdb_id || '';
-  let imdbRating = '', imdbVotes = '';
-  if (OMDB_API_KEY && imdbID) {
-    const omdbUrl = new URL('https://www.omdbapi.com/');
-    omdbUrl.searchParams.set('apikey', OMDB_API_KEY);
-    omdbUrl.searchParams.set('i', imdbID);
-    const omdbResponse = await fetch(omdbUrl);
-    const omdb = await omdbResponse.json();
-    if (omdb.Response === 'True') {
-      imdbRating = omdb.imdbRating !== 'N/A' ? (omdb.imdbRating || '') : '';
-      imdbVotes = omdb.imdbVotes !== 'N/A' ? (omdb.imdbVotes || '') : '';
+  const cleanTitle = String(title || '').trim();
+  if (!cleanTitle) return {};
+  let tmdbMetadata = {};
+  if (TMDB_API_KEY || TMDB_READ_ACCESS_TOKEN) {
+    try {
+      const headers = { accept: 'application/json' };
+      if (TMDB_READ_ACCESS_TOKEN) headers.Authorization = `Bearer ${TMDB_READ_ACCESS_TOKEN}`;
+      const searchUrl = new URL('https://api.themoviedb.org/3/search/movie');
+      searchUrl.searchParams.set('query', cleanTitle.slice(0, 120));
+      searchUrl.searchParams.set('include_adult', 'false');
+      searchUrl.searchParams.set('language', 'en-US');
+      searchUrl.searchParams.set('region', 'IN');
+      if (year && /^\\d{4}$/.test(String(year))) searchUrl.searchParams.set('year', String(year));
+      if (TMDB_API_KEY) searchUrl.searchParams.set('api_key', TMDB_API_KEY);
+      const searchResponse = await fetch(searchUrl, { headers });
+      if (!searchResponse.ok) throw new Error('TMDB search HTTP ' + searchResponse.status);
+      const matches = (await searchResponse.json()).results || [];
+      if (matches.length) {
+        const picked = matches[0];
+        const detailUrl = new URL(`https://api.themoviedb.org/3/movie/${picked.id}`);
+        detailUrl.searchParams.set('append_to_response', 'credits,external_ids');
+        detailUrl.searchParams.set('language', 'en-US');
+        if (TMDB_API_KEY) detailUrl.searchParams.set('api_key', TMDB_API_KEY);
+        const detailResponse = await fetch(detailUrl, { headers });
+        if (!detailResponse.ok) throw new Error('TMDB details HTTP ' + detailResponse.status);
+        const detail = await detailResponse.json();
+        const director = (detail.credits?.crew || []).find(person => person.job === 'Director')?.name || '';
+        tmdbMetadata = {
+          tmdbId: detail.id,
+          imdbID: detail.external_ids?.imdb_id || '',
+          year: (detail.release_date || '').slice(0, 4) || String(year || ''),
+          releaseDate: detail.release_date || '',
+          language: detail.original_language || '',
+          poster: detail.poster_path ? `https://image.tmdb.org/t/p/w500${detail.poster_path}` : '',
+          backdrop: detail.backdrop_path ? `https://image.tmdb.org/t/p/w1280${detail.backdrop_path}` : '',
+          synopsis: detail.overview || '',
+          genres: (detail.genres || []).map(genre => genre.name),
+          runtime: detail.runtime || null,
+          director,
+          cast: (detail.credits?.cast || []).slice(0, 8).map(person => person.name)
+        };
+      }
+    } catch (error) {
+      console.error('TMDB automatic metadata lookup failed:', error.message);
     }
   }
-  const director = (detail.credits?.crew || []).find(person => person.job === 'Director')?.name || '';
-  return {
-    tmdbId: detail.id, imdbID, imdbRating, imdbVotes,
-    year: (detail.release_date || '').slice(0, 4) || String(year || ''),
-    releaseDate: detail.release_date || '',
-    language: detail.original_language || '',
-    poster: detail.poster_path ? `https://image.tmdb.org/t/p/w500${detail.poster_path}` : '',
-    backdrop: detail.backdrop_path ? `https://image.tmdb.org/t/p/w1280${detail.backdrop_path}` : '',
-    synopsis: detail.overview || '',
-    genres: (detail.genres || []).map(genre => genre.name),
-    runtime: detail.runtime || null,
-    director,
-    cast: (detail.credits?.cast || []).slice(0, 8).map(person => person.name)
-  };
+
+  // Always attempt an immediate OMDb lookup on add: prefer the verified IMDb ID
+  // from TMDB, otherwise search by the entered title and year.
+  if (OMDB_API_KEY) {
+    try {
+      const omdbMetadata = await fetchOmdbMetadata(cleanTitle, year, tmdbMetadata.imdbID || '');
+      return { ...omdbMetadata, ...tmdbMetadata,
+        imdbID: tmdbMetadata.imdbID || omdbMetadata.imdbID || '',
+        imdbRating: omdbMetadata.imdbRating || '',
+        imdbVotes: omdbMetadata.imdbVotes || '',
+        poster: tmdbMetadata.poster || omdbMetadata.poster || '',
+        synopsis: tmdbMetadata.synopsis || omdbMetadata.synopsis || ''
+      };
+    } catch (error) {
+      console.error('OMDb immediate IMDb lookup failed:', error.message);
+    }
+  }
+  return tmdbMetadata;
 }
 
 // ---------- App ----------
