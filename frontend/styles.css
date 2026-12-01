@@ -98,3 +98,30 @@
   backdrop-filter:blur(6px);
 }
 .imdb-star { color:#f5c518; font-size:13px; }
+
+
+/* Neon cinematic refresh — presentation only; API and backend untouched. */
+:root{--pink:#f12678;--cyan:#24e0d2}
+body{background:radial-gradient(ellipse at 85% 5%,#39122b55 0,transparent 34%),radial-gradient(ellipse at 10% 25%,#063e3b55 0,transparent 35%),#07090d}
+.brand-mark{border-color:var(--pink);color:var(--pink);box-shadow:0 0 18px #f1267855}
+.brand span:last-child span{color:var(--pink)}
+.search{box-shadow:0 10px 40px #0008}
+.search button{background:linear-gradient(110deg,#f12678,#b80d55)}
+.spotlight{max-width:1010px;min-height:220px;margin:12px auto 54px;padding:28px 34px;display:flex;align-items:center;justify-content:space-between;gap:20px;overflow:hidden;position:relative;border:1px solid #f1267845;border-radius:20px;background:linear-gradient(110deg,#21101d 0%,#17121e 52%,#0b3738 100%);box-shadow:0 18px 55px #0007}
+.spotlight-copy{position:relative;z-index:1;max-width:580px}
+.spotlight h2{font-size:clamp(28px,4vw,42px);line-height:1.08;margin:0 0 12px;letter-spacing:-.04em}
+.spotlight h2 span{color:#ff4c97}
+.spotlight-copy>p:not(.eyebrow){color:#b7c0ca;font-size:14px;line-height:1.6}
+.spotlight-cta{display:inline-flex;gap:18px;align-items:center;margin-top:10px;padding:12px 18px;border-radius:10px;background:linear-gradient(110deg,#f12678,#b80d55);color:#fff;text-decoration:none;font-size:12px;font-weight:900;letter-spacing:.06em}
+.spotlight-cta span{font-size:19px}
+.spotlight-art{width:190px;height:155px;flex:none;display:grid;place-content:center;justify-items:center;gap:10px;border:1px solid #ffffff24;border-radius:18px;background:radial-gradient(circle at 50% 40%,#f1267855,transparent 55%),linear-gradient(140deg,#123d40,#171322);box-shadow:inset 0 0 35px #0008,0 0 40px #22d9ce20;transform:rotate(3deg)}
+.spotlight-art span{font-size:56px;color:#fff;text-shadow:0 0 24px #f12678}
+.spotlight-art small{font-size:9px;letter-spacing:.2em;color:#d8e8e7}
+.quick-card{box-shadow:0 9px 28px #0004}
+.quick-card:hover{box-shadow:0 12px 30px #f1267820}
+.feature-banner{background:linear-gradient(100deg,#f12678,#8f124e 65%,#4b1642);border:1px solid #ff8ab8}
+.category-chip.active,.category-chip:hover{border-color:#ff4c97;background:linear-gradient(120deg,#56142f,#301426);box-shadow:0 0 20px #ed176e33}
+.movie-card{box-shadow:0 8px 25px #0004}
+.movie-card:hover{box-shadow:0 15px 35px #0008,0 0 0 1px #24e0d255}
+@media(max-width:760px){.spotlight{margin:8px 16px 42px;padding:22px;min-height:190px}.spotlight-art{width:105px;height:120px}.spotlight-art span{font-size:38px}.spotlight-art small{font-size:7px}.spotlight h2{font-size:28px}.spotlight-copy>p:not(.eyebrow){font-size:12px}}
+@media(max-width:390px){.spotlight-art{display:none}.spotlight{min-height:0}}
