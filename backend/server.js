@@ -115,6 +115,19 @@ async function getImdbMetadata(movie) {
       imdbID: data.imdbID && data.imdbID !== 'N/A' ? data.imdbID : ''
     };
     imdbRatingCache.set(cacheKey, { at: Date.now(), data: metadata });
+
+    // Persist successful lookups so ratings survive restarts and are available
+    // immediately on subsequent catalogue requests (not just in this process cache).
+    if (movie.id && metadata.imdbRating) {
+      await Movie.updateOne(
+        { id: movie.id },
+        { $set: {
+          imdbID: metadata.imdbID || movie.imdbID || '',
+          imdbRating: metadata.imdbRating,
+          imdbVotes: metadata.imdbVotes || ''
+        } }
+      );
+    }
     return { ...movie, ...metadata };
   } catch (err) {
     console.error('IMDb rating lookup failed for "' + title + '":', err.message);
