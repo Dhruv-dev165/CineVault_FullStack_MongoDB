@@ -129,12 +129,18 @@ async function loadMovies() {
     // The API warms IMDb ratings asynchronously. Poll briefly so badges appear
     // as soon as OMDb responses have populated the backend cache.
     if (ratingRefreshTimer) clearTimeout(ratingRefreshTimer);
-    if (movies.length && !movies.some(movie => movie.imdbRating) && ratingRefreshAttempts < 8) {
+    const moviesStillWaitingForRatings = movies.some(movie => !movie.imdbRating);
+    if (movies.length && moviesStillWaitingForRatings && ratingRefreshAttempts < 8) {
       ratingRefreshAttempts += 1;
+      const ratedCount = movies.filter(movie => movie.imdbRating).length;
+      status.textContent = ratedCount
+        ? movies.length + " titles loaded · IMDb ratings fetched for " + ratedCount + " · updating remaining"
+        : movies.length + " titles loaded · fetching IMDb ratings…";
       ratingRefreshTimer = setTimeout(loadMovies, 5000);
     } else if (movies.some(movie => movie.imdbRating)) {
       ratingRefreshAttempts = 0;
-      status.textContent = movies.length + " titles loaded · IMDb ratings available";
+      const ratedCount = movies.filter(movie => movie.imdbRating).length;
+      status.textContent = ratedCount + "/" + movies.length + " titles have IMDb ratings";
     } else {
       try {
         const metaResponse = await fetch(API_BASE + "/api/tmdb/status", { headers: { Accept: "application/json" } });
