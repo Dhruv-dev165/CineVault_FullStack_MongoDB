@@ -584,4 +584,4 @@ async function shutdown() {
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
 
-// Frontend catalogue syntax fix is deployed with this backend commit.
+// The main Render web service serves the public frontend at /, the admin panel at /admin, and the API under /api.
