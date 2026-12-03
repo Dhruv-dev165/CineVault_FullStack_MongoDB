@@ -191,7 +191,7 @@ document.querySelectorAll("[data-quick-category]").forEach(card => {
   });
 });
 
-document.getElementById("categoryList").addEventListener("click", event => {
+document.getElementById("categoryList")?.addEventListener("click", event => {
   const button = event.target.closest("[data-category]");
   if (!button) return;
   activeCategory = button.dataset.category;
@@ -201,7 +201,7 @@ document.getElementById("categoryList").addEventListener("click", event => {
   render();
 });
 
-document.getElementById("clearFilter").addEventListener("click", () => {
+document.getElementById("clearFilter")?.addEventListener("click", () => {
   activeCategory = "All";
   searchTerm = "";
   document.getElementById("searchInput").value = "";
