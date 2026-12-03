@@ -38,9 +38,16 @@ function getFilteredMovies() {
     const category = String(movie.category || movie.type || "").toLowerCase();
     const searchable = [movie.title, movie.name, movie.category, movie.language, movie.synopsis, movie.year]
       .join(" ").toLowerCase();
+    const type = String(movie.type || "").toLowerCase();
     const categoryMatch = activeCategory === "All"
+      || (activeCategory === "Bollywood" && category.includes("bollywood"))
+      || (activeCategory === "Hollywood Web Series" &&
+        (category.includes("hollywood") || type.includes("hollywood")) &&
+        (type.includes("series") || category.includes("web series") || category.includes("series")))
+      || (activeCategory === "Anime" &&
+        (category.includes("anime") || type.includes("anime")))
       || category.includes(activeCategory.toLowerCase())
-      || (activeCategory === "Web Series" && String(movie.type || "").toLowerCase().includes("series"));
+      || (activeCategory === "Web Series" && type.includes("series"));
     return categoryMatch && searchable.includes(searchTerm);
   });
 }
@@ -172,6 +179,16 @@ grid.addEventListener("keydown", event => {
   event.preventDefault();
   const movie = getFilteredMovies()[Number(card.dataset.movieIndex)];
   if (movie) openMovie(movie);
+});
+
+document.querySelectorAll("[data-quick-category]").forEach(card => {
+  card.addEventListener("click", () => {
+    activeCategory = card.dataset.quickCategory;
+    document.querySelectorAll(".category-chip").forEach(chip =>
+      chip.classList.toggle("active", chip.dataset.category === activeCategory)
+    );
+    render();
+  });
 });
 
 document.getElementById("categoryList").addEventListener("click", event => {
