@@ -535,7 +535,7 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 
 // Static: admin panel at /admin, public website at /
 app.use('/admin', express.static(path.join(__dirname, 'admin')));
-app.use(express.static(path.join(__dirname, '..', 'frontend')));
+app.use(express.static(path.join(__dirname, 'public')));
 
 // Error handler (bad JSON, oversized body, anything unexpected)
 app.use((err, _req, res, _next) => {
@@ -584,4 +584,4 @@ async function shutdown() {
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
 
-// The main Render web service serves the public frontend at /, the admin panel at /admin, and the API under /api.
+// The main Render web service serves backend/public at /, backend/admin at /admin, and the API under /api.
