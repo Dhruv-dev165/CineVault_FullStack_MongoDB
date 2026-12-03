@@ -2,229 +2,136 @@ const API_BASE = window.CINEVAULT_API_URL || "";
 const grid = document.getElementById("movieGrid");
 const status = document.getElementById("searchStatus");
 const title = document.getElementById("resultsTitle");
+const searchInput = document.getElementById("searchInput");
 let movies = [];
 let activeCategory = "All";
+let activeView = "latest";
 let searchTerm = "";
-let ratingRefreshAttempts = 0;
-let ratingRefreshTimer = null;
+let selectedGenre = "All";
+let selectedYear = "All";
+const WATCHLIST_KEY = "cinevault-watchlist-v1";
+let watchlist = readWatchlist();
 
-const safe = value => String(value ?? "").replace(/[&<>"']/g, char => ({
-  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-}[char]));
-
-function safeHttpUrl(value) {
-  try {
-    const url = new URL(String(value || ""), window.location.href);
-    return ["http:", "https:"].includes(url.protocol) ? url.href : "";
-  } catch {
-    return "";
-  }
+function readWatchlist() {
+  try { return new Set(JSON.parse(localStorage.getItem(WATCHLIST_KEY) || "[]")); }
+  catch { return new Set(); }
 }
-
+function saveWatchlist() {
+  try { localStorage.setItem(WATCHLIST_KEY, JSON.stringify([...watchlist])); }
+  catch { status.textContent = "Watchlist could not be saved on this device."; }
+}
+const safe = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function safeHttpUrl(value) {
+  try { const u = new URL(String(value || ""), location.href); return ["http:","https:"].includes(u.protocol) ? u.href : ""; }
+  catch { return ""; }
+}
+function rating(movie) {
+  const n = Number.parseFloat(movie.imdbRating);
+  return Number.isFinite(n) ? n : 0;
+}
+function movieId(movie) { return String(movie.id || movie.imdbID || movie.title || movie.name || ""); }
+function movieTitle(movie) { return movie.title || movie.name || "Untitled"; }
 function posterMarkup(movie) {
   const poster = safeHttpUrl(movie.poster || movie.posterUrl || movie.image);
-  const rating = Number.parseFloat(movie.imdbRating);
-  const ratingBadge = Number.isFinite(rating)
-    ? '<span class="imdb-rating-badge" title="IMDb rating' + (movie.imdbVotes ? ' · ' + safe(movie.imdbVotes) + ' votes' : '') + '"><span class="imdb-star">★</span> IMDb ' + rating.toFixed(1) + '</span>'
-    : '';
-  const art = poster
-    ? '<img class="movie-poster-image" src="' + safe(poster) + '" alt="' + safe(movie.title || movie.name || "Movie poster") + '" loading="lazy"><div class="movie-poster-fallback" style="display:none">🎬</div>'
-    : '<div class="movie-poster-fallback">🎬</div>';
-  return '<div class="poster-art">' + art + '</div>' + ratingBadge;
+  const r = rating(movie);
+  return (poster ? '<img class="movie-poster-image" src="'+safe(poster)+'" alt="'+safe(movieTitle(movie))+'" loading="lazy">' : '<div class="movie-poster-fallback">🎬</div>') +
+    (r ? '<span class="imdb-rating-badge"><span class="imdb-star">★</span> IMDb '+r.toFixed(1)+'</span>' : "");
 }
-
-function getFilteredMovies() {
-  return movies.filter(movie => {
+function filteredMovies() {
+  let list = movies.filter(movie => {
     const category = String(movie.category || movie.type || "").toLowerCase();
-    const searchable = [movie.title, movie.name, movie.category, movie.language, movie.synopsis, movie.year]
-      .join(" ").toLowerCase();
     const type = String(movie.type || "").toLowerCase();
-    const categoryMatch = activeCategory === "All"
-      || (activeCategory === "Bollywood" && category.includes("bollywood"))
-      || (activeCategory === "Hollywood Web Series" &&
-        (category.includes("hollywood") || type.includes("hollywood")) &&
-        (type.includes("series") || category.includes("web series") || category.includes("series")))
-      || (activeCategory === "Anime" &&
-        (category.includes("anime") || type.includes("anime")))
-      || category.includes(activeCategory.toLowerCase())
-      || (activeCategory === "Web Series" && type.includes("series"));
-    return categoryMatch && searchable.includes(searchTerm);
+    const text = [movie.title,movie.name,movie.category,movie.language,movie.synopsis,movie.year,...(movie.genres||[])].join(" ").toLowerCase();
+    const categoryOk = activeCategory === "All" ||
+      category.includes(activeCategory.toLowerCase()) || type.includes(activeCategory.toLowerCase()) ||
+      (activeCategory === "Web Series" && /series/.test(type+" "+category)) ||
+      (activeCategory === "Hollywood Web Series" && /hollywood/.test(category+" "+type) && /series/.test(category+" "+type));
+    const genreOk = selectedGenre === "All" || (movie.genres||[]).some(g => String(g).toLowerCase() === selectedGenre.toLowerCase());
+    const yearOk = selectedYear === "All" || String(movie.year) === selectedYear;
+    return categoryOk && genreOk && yearOk && text.includes(searchTerm) &&
+      (activeView !== "watchlist" || watchlist.has(movieId(movie)));
   });
+  if (activeView === "top") list.sort((a,b) => rating(b)-rating(a));
+  else if (activeView === "trending") list.sort((a,b) => new Date(b.updatedAt||b.createdAt||0)-new Date(a.updatedAt||a.createdAt||0));
+  else list.sort((a,b) => new Date(b.createdAt||0)-new Date(a.createdAt||0));
+  return list;
 }
-
 function render() {
-  const filtered = getFilteredMovies();
-  title.textContent = activeCategory === "All"
-    ? (searchTerm ? "Search results" : "Latest titles")
-    : activeCategory;
-
-  if (!filtered.length) {
-    grid.innerHTML = '<div class="empty-state">No matching titles found. Try another category or search.</div>';
+  const list = filteredMovies();
+  const names = {latest:"Latest titles",trending:"Trending now",top:"Top rated",watchlist:"My watchlist"};
+  title.textContent = names[activeView] || "Browse titles";
+  if (!list.length) {
+    grid.innerHTML = '<div class="empty-state">'+(activeView==="watchlist"?"Your watchlist is empty. Tap the bookmark on any title to save it.":"No matching titles found. Try changing your filters.")+'</div>';
     return;
   }
-
-  grid.innerHTML = filtered.map((movie, index) =>
-    '<article class="movie-card" data-movie-index="' + index + '" tabindex="0" role="button" aria-label="Open details for ' +
-    safe(movie.title || movie.name || "Untitled") + '">' +
-      '<div class="movie-poster">' + posterMarkup(movie) + '</div>' +
-      '<div class="movie-info"><h3>' + safe(movie.title || movie.name || "Untitled") + '</h3>' +
-      '<p>' + safe(movie.category || movie.type || "Movie") + ' · ' +
-      safe(movie.year || "") + (movie.language ? ' · ' + safe(movie.language) : "") + '</p></div>' +
-    '</article>'
-  ).join("");
-
-  // Replace broken poster images with the local fallback without inline JS.
-  grid.querySelectorAll(".movie-poster-image").forEach(img => {
-    img.addEventListener("error", () => {
-      img.style.display = "none";
-      if (img.nextElementSibling) img.nextElementSibling.style.display = "grid";
-    }, { once: true });
-  });
+  grid.innerHTML = list.map(movie => {
+    const id = movieId(movie), saved = watchlist.has(id);
+    return '<article class="movie-card" data-movie-id="'+safe(id)+'" tabindex="0" role="button" aria-label="Open details for '+safe(movieTitle(movie))+'">'+
+      '<div class="movie-poster">'+posterMarkup(movie)+'</div>'+
+      '<div class="movie-info"><h3>'+safe(movieTitle(movie))+'</h3><p>'+safe(movie.category||movie.type||"Movie")+' · '+safe(movie.year||"")+' · '+safe(movie.language||"")+'</p>'+
+      '<button class="watchlist-toggle '+(saved?"saved":"")+'" type="button" data-save-id="'+safe(id)+'" aria-label="'+(saved?"Remove from":"Add to")+' watchlist">'+(saved?"♥ Saved":"＋ Watchlist")+'</button></div></article>';
+  }).join("");
+  grid.querySelectorAll(".movie-poster-image").forEach(img=>img.addEventListener("error",()=>{img.replaceWith(Object.assign(document.createElement("div"),{className:"movie-poster-fallback",textContent:"🎬"}));},{once:true}));
 }
-
+function renderFilters() {
+  const genres = [...new Set(movies.flatMap(m=>Array.isArray(m.genres)?m.genres:[]).filter(Boolean))].sort();
+  const years = [...new Set(movies.map(m=>String(m.year||"")).filter(y=>/^\d{4}$/.test(y)))].sort().reverse();
+  const genreSelect=document.getElementById("genreFilter"), yearSelect=document.getElementById("yearFilter");
+  genreSelect.innerHTML='<option value="All">All genres</option>'+genres.map(g=>'<option value="'+safe(g)+'">'+safe(g)+'</option>').join("");
+  yearSelect.innerHTML='<option value="All">All years</option>'+years.map(y=>'<option value="'+safe(y)+'">'+safe(y)+'</option>').join("");
+}
 function openMovie(movie) {
-  const oldDialog = document.getElementById("movieDetailsDialog");
-  if (oldDialog) oldDialog.remove();
-
-  const links = movie.links && typeof movie.links === "object" ? movie.links : {};
-  const qualities = ["480p", "720p", "1080p"];
-  const linkButtons = qualities.map(quality => {
-    const url = safeHttpUrl(links[quality]);
-    return url
-      ? '<a class="movie-link-button" href="' + safe(url) + '" target="_blank" rel="noopener noreferrer">' +
-        'Open authorized ' + quality + ' link</a>'
-      : "";
-  }).filter(Boolean).join("");
-
-  const poster = safeHttpUrl(movie.poster || movie.posterUrl || movie.image);
-  const dialog = document.createElement("dialog");
-  dialog.id = "movieDetailsDialog";
-  dialog.style.cssText = "max-width: min(92vw,520px); width:100%; max-height:85vh; overflow:auto; padding:22px; border:1px solid #334155; border-radius:18px; background:#101722; color:#f8fafc";
-  dialog.innerHTML =
-    '<button type="button" id="closeMovieDialog" aria-label="Close" style="float:right;padding:8px 12px">✕</button>' +
-    (poster ? '<img src="' + safe(poster) + '" alt="' + safe(movie.title || "Movie poster") + '" style="display:block;max-height:260px;max-width:100%;object-fit:contain;margin:12px auto;border-radius:10px">' : "") +
-    '<h2 style="margin:12px 0">' + safe(movie.title || movie.name || "Untitled") + '</h2>' +
-    '<p>' + safe(movie.category || movie.type || "Movie") + ' · ' + safe(movie.year || "") + ' · ' + safe(movie.language || "") + '</p>' +
-    '<p style="line-height:1.6">' + safe(movie.synopsis || "No description available.") + '</p>' +
-    (movie.imdbRating ? '<p style="margin-top:10px"><strong>IMDb:</strong> ' + safe(movie.imdbRating) + '/10' + (movie.imdbVotes ? ' · ' + safe(movie.imdbVotes) + ' votes' : '') + '</p>' : '') +
-    (movie.genres && movie.genres.length ? '<p style="margin-top:6px"><strong>Genre:</strong> ' + safe(movie.genres.join(', ')) + '</p>' : '') +
-    (movie.director ? '<p style="margin-top:6px"><strong>Director:</strong> ' + safe(movie.director) + '</p>' : '') +
-    (movie.cast && movie.cast.length ? '<p style="margin-top:6px"><strong>Cast:</strong> ' + safe(movie.cast.join(', ')) + '</p>' : '') +
-    (movie.runtime ? '<p style="margin-top:6px"><strong>Runtime:</strong> ' + safe(movie.runtime) + ' min</p>' : '') +
-    (linkButtons ? '<div style="display:grid;gap:10px;margin-top:18px">' + linkButtons + '</div>' :
-      '<p style="margin-top:18px;color:#fbbf24">No authorized viewing links have been added for this title yet.</p>');
-  document.body.appendChild(dialog);
-  dialog.showModal();
-  document.getElementById("closeMovieDialog").addEventListener("click", () => dialog.close());
-  dialog.addEventListener("click", event => {
-    if (event.target === dialog) dialog.close();
-  });
-  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  document.getElementById("movieDetailsDialog")?.remove();
+  const dialog=document.createElement("dialog"); dialog.id="movieDetailsDialog";
+  dialog.className="movie-dialog";
+  const poster=safeHttpUrl(movie.poster||movie.posterUrl||movie.image);
+  const trailerUrl="https://www.youtube.com/results?search_query="+encodeURIComponent(movieTitle(movie)+" "+(movie.year||"")+" official trailer");
+  const qualities=["480p","720p","1080p"].map(q=>{const u=safeHttpUrl(movie.links?.[q]);return u?'<a class="movie-link-button" href="'+safe(u)+'" target="_blank" rel="noopener noreferrer">Open authorized '+q+' link</a>':""}).join("");
+  const r=rating(movie);
+  dialog.innerHTML='<button class="dialog-close" id="closeMovieDialog" aria-label="Close">✕</button>'+
+    (poster?'<img class="dialog-poster" src="'+safe(poster)+'" alt="'+safe(movieTitle(movie))+'">':"")+
+    '<h2>'+safe(movieTitle(movie))+'</h2><p class="dialog-meta">'+safe(movie.category||movie.type||"Movie")+' · '+safe(movie.year||"")+' · '+safe(movie.language||"")+(r?" · ★ IMDb "+r.toFixed(1):"")+'</p>'+
+    '<p class="dialog-description">'+safe(movie.synopsis||"No synopsis available.")+'</p>'+
+    (movie.genres?.length?'<p><b>Genres:</b> '+safe(movie.genres.join(", "))+'</p>':"")+
+    (movie.director?'<p><b>Director:</b> '+safe(movie.director)+'</p>':"")+
+    (movie.cast?.length?'<p><b>Cast:</b> '+safe(movie.cast.join(", "))+'</p>':"")+
+    (movie.runtime?'<p><b>Runtime:</b> '+safe(movie.runtime)+' min</p>':"")+
+    '<div class="dialog-actions"><a class="movie-link-button secondary" href="'+safe(trailerUrl)+'" target="_blank" rel="noopener noreferrer">Find official trailer ↗</a>'+
+    '<button class="movie-link-button save-dialog" id="dialogSave">'+(watchlist.has(movieId(movie))?"♥ Remove from watchlist":"＋ Add to watchlist")+'</button></div>'+
+    (qualities?'<div class="dialog-actions">'+qualities+'</div>':'<p class="no-links">No authorized viewing links have been added for this title.</p>');
+  document.body.appendChild(dialog); dialog.showModal();
+  document.getElementById("closeMovieDialog").onclick=()=>dialog.close();
+  document.getElementById("dialogSave").onclick=()=>{toggleWatchlist(movieId(movie));document.getElementById("dialogSave").textContent=watchlist.has(movieId(movie))?"♥ Remove from watchlist":"＋ Add to watchlist";render();};
+  dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close();});
+  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
 }
-
-async function loadMovies() {
-  try {
-    const response = await fetch(API_BASE + "/api/movies", { headers: { Accept: "application/json" } });
-    if (!response.ok) throw new Error("API returned HTTP " + response.status);
-    const data = await response.json();
-    movies = Array.isArray(data) ? data : (Array.isArray(data.movies) ? data.movies : []);
-    status.textContent = movies.length
-      ? movies.length + " titles loaded from CineVault"
-      : "Catalogue is connected, but no titles are saved yet";
-    render();
-
-    // The API warms IMDb ratings asynchronously. Poll briefly so badges appear
-    // as soon as OMDb responses have populated the backend cache.
-    if (ratingRefreshTimer) clearTimeout(ratingRefreshTimer);
-    const moviesStillWaitingForRatings = movies.some(movie => !movie.imdbRating);
-    if (movies.length && moviesStillWaitingForRatings && ratingRefreshAttempts < 8) {
-      ratingRefreshAttempts += 1;
-      const ratedCount = movies.filter(movie => movie.imdbRating).length;
-      status.textContent = ratedCount
-        ? movies.length + " titles loaded · IMDb ratings fetched for " + ratedCount + " · updating remaining"
-        : movies.length + " titles loaded · fetching IMDb ratings…";
-      ratingRefreshTimer = setTimeout(loadMovies, 5000);
-    } else if (movies.some(movie => movie.imdbRating)) {
-      ratingRefreshAttempts = 0;
-      const ratedCount = movies.filter(movie => movie.imdbRating).length;
-      status.textContent = ratedCount + "/" + movies.length + " titles have IMDb ratings";
-    } else {
-      try {
-        const metaResponse = await fetch(API_BASE + "/api/tmdb/status", { headers: { Accept: "application/json" } });
-        const metaStatus = metaResponse.ok ? await metaResponse.json() : null;
-        if (metaStatus && metaStatus.imdbConfigured === false) {
-          status.textContent = movies.length + " titles loaded · Add OMDB_API_KEY on Render to show IMDb ratings";
-        }
-      } catch (_) { /* Keep the catalogue usable if metadata status is unavailable. */ }
-    }
-  } catch (error) {
-    movies = [];
-    status.textContent = "Could not connect to the movie catalogue";
-    grid.innerHTML = '<div class="empty-state">CineVault could not load the catalogue. Please refresh in a moment.</div>';
-    console.error("CineVault catalogue error:", error);
-  }
+function toggleWatchlist(id) {
+  if(watchlist.has(id)) watchlist.delete(id); else watchlist.add(id);
+  saveWatchlist();
+  status.textContent=watchlist.size+" saved title(s) in your watchlist";
 }
-
-grid.addEventListener("click", event => {
-  const card = event.target.closest("[data-movie-index]");
-  if (!card) return;
-  const movie = getFilteredMovies()[Number(card.dataset.movieIndex)];
-  if (movie) openMovie(movie);
+grid.addEventListener("click",event=>{
+  const save=event.target.closest("[data-save-id]");
+  if(save){event.stopPropagation();toggleWatchlist(save.dataset.saveId);render();return;}
+  const card=event.target.closest("[data-movie-id]");
+  if(card){const movie=movies.find(m=>movieId(m)===card.dataset.movieId);if(movie)openMovie(movie);}
 });
-
-grid.addEventListener("keydown", event => {
-  if (event.key !== "Enter" && event.key !== " ") return;
-  const card = event.target.closest("[data-movie-index]");
-  if (!card) return;
-  event.preventDefault();
-  const movie = getFilteredMovies()[Number(card.dataset.movieIndex)];
-  if (movie) openMovie(movie);
-});
-
-document.querySelectorAll("[data-quick-category]").forEach(card => {
-  card.addEventListener("click", () => {
-    activeCategory = card.dataset.quickCategory;
-    document.querySelectorAll(".category-chip").forEach(chip =>
-      chip.classList.toggle("active", chip.dataset.category === activeCategory)
-    );
-    render();
-  });
-});
-
-document.getElementById("categoryList")?.addEventListener("click", event => {
-  const button = event.target.closest("[data-category]");
-  if (!button) return;
-  activeCategory = button.dataset.category;
-  document.querySelectorAll(".category-chip").forEach(chip =>
-    chip.classList.toggle("active", chip === button)
-  );
-  render();
-});
-
-document.getElementById("clearFilter")?.addEventListener("click", () => {
-  activeCategory = "All";
-  searchTerm = "";
-  document.getElementById("searchInput").value = "";
-  document.querySelectorAll(".category-chip").forEach(chip =>
-    chip.classList.toggle("active", chip.dataset.category === "All")
-  );
-  render();
-});
-
-document.getElementById("searchForm").addEventListener("submit", event => {
-  event.preventDefault();
-  searchTerm = document.getElementById("searchInput").value.trim().toLowerCase();
-  status.textContent = searchTerm
-    ? 'Filtering catalogue for "' + searchTerm + '"'
-    : "Showing all catalogue titles";
-  render();
-});
-
-const menu = document.getElementById("menuToggle");
-menu.addEventListener("click", () => {
-  const nav = document.getElementById("mainNav");
-  const isOpen = nav.classList.toggle("open");
-  menu.setAttribute("aria-expanded", String(isOpen));
-});
-
+grid.addEventListener("keydown",event=>{if(event.key!=="Enter"&&event.key!==" ")return;const card=event.target.closest("[data-movie-id]");if(card){event.preventDefault();const movie=movies.find(m=>movieId(m)===card.dataset.movieId);if(movie)openMovie(movie);}});
+document.getElementById("searchForm").addEventListener("submit",e=>{e.preventDefault();searchTerm=searchInput.value.trim().toLowerCase();render();});
+searchInput.addEventListener("input",()=>{searchTerm=searchInput.value.trim().toLowerCase();render();});
+document.getElementById("genreFilter").addEventListener("change",e=>{selectedGenre=e.target.value;render();});
+document.getElementById("yearFilter").addEventListener("change",e=>{selectedYear=e.target.value;render();});
+document.querySelectorAll("[data-view]").forEach(button=>button.addEventListener("click",()=>{activeView=button.dataset.view;document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b===button));render();}));
+document.querySelectorAll("[data-category]").forEach(button=>button.addEventListener("click",()=>{activeCategory=button.dataset.category;document.querySelectorAll("[data-category]").forEach(b=>b.classList.toggle("active",b===button));render();}));
+document.getElementById("clearFilters").addEventListener("click",()=>{activeCategory="All";selectedGenre="All";selectedYear="All";searchTerm="";activeView="latest";searchInput.value="";document.getElementById("genreFilter").value="All";document.getElementById("yearFilter").value="All";document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view==="latest"));document.querySelectorAll("[data-category]").forEach(b=>b.classList.toggle("active",b.dataset.category==="All"));render();});
+const menu=document.getElementById("menuToggle");menu.addEventListener("click",()=>{const nav=document.getElementById("mainNav");const open=nav.classList.toggle("open");menu.setAttribute("aria-expanded",String(open));});
+async function loadMovies(){
+ try{
+  const response=await fetch(API_BASE+"/api/movies",{headers:{Accept:"application/json"}});
+  if(!response.ok)throw new Error("HTTP "+response.status);
+  const data=await response.json();movies=Array.isArray(data)?data:(Array.isArray(data.movies)?data.movies:[]);
+  status.textContent=movies.length?movies.length+" titles loaded · IMDb ratings appear when OMDb matches":"Catalogue connected · no titles saved yet";
+  renderFilters();render();
+ }catch(error){status.textContent="Could not connect to CineVault catalogue";grid.innerHTML='<div class="empty-state">Catalogue unavailable. Please refresh shortly.</div>';console.error(error);}
+}
 loadMovies();
