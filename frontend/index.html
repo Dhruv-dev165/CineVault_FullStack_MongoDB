@@ -1,23 +1,55 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080b10">
-<meta name="description" content="Discover movies and series, browse top rated titles and save your watchlist on CineVault.">
-<title>CineVault — Discover Movies & Series</title><link rel="stylesheet" href="./styles.css">
-<script>window.CINEVAULT_API_URL="https://cinevault-48sj.onrender.com";</script><script defer src="./app.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#08090d">
+<meta name="description" content="Discover movies and series on CineVault. Browse titles, explore ratings and save your watchlist.">
+<title>CineVault — Movies, Series & More</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./styles.css">
+<script>window.CINEVAULT_API_URL="https://cinevault-48sj.onrender.com";</script>
+<script defer src="./app.js"></script>
 </head>
 <body>
-<header class="site-header"><a class="brand" href="./index.html"><span class="brand-mark">▶</span><span>CINE<span>VAULT</span></span></a><button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation" aria-expanded="false">☰</button><nav id="mainNav"><a href="#browse">Discover</a><a href="#catalogue">Catalogue</a><a href="#my-list" data-view="watchlist">My Watchlist</a></nav></header>
+<div class="top-strip"><span>YOUR DAILY DOSE OF CINEMA</span><span class="top-strip-right">DISCOVER · EXPLORE · SAVE</span></div>
+<header class="site-header">
+  <a class="brand" href="./index.html" aria-label="CineVault home"><span class="brand-icon">C</span><span class="brand-word">CINE<span>VAULT</span></span></a>
+  <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+  <nav id="mainNav"><a href="#browse">Home</a><a href="#catalogue">Movies</a><a href="#catalogue" data-view="trending">Trending</a><a href="#catalogue" data-view="top">Top IMDb</a><a href="#catalogue" data-view="watchlist">My Watchlist <span class="nav-heart">♥</span></a></nav>
+  <a class="header-search-link" href="#browse" aria-label="Go to search">⌕</a>
+</header>
 <main>
-<section class="hero" id="browse"><p class="eyebrow">YOUR CINEMATIC DISCOVERY HUB</p><h1>Every story has a <span>place.</span></h1><p class="hero-copy">Discover movies and series, explore ratings, and keep your next watch close.</p>
-<form class="search" id="searchForm" role="search"><label class="sr-only" for="searchInput">Search movies and series</label><input id="searchInput" type="search" placeholder="Search titles, genres, languages…" autocomplete="off"><button type="submit">SEARCH</button></form><p class="search-hint" id="searchStatus" aria-live="polite">Loading CineVault catalogue…</p></section>
-<section class="spotlight"><div class="spotlight-copy"><p class="eyebrow">WELCOME TO CINEVAULT</p><h2>Your next favorite story is <span>waiting.</span></h2><p>Explore the catalogue, compare IMDb ratings, and save titles for later.</p><a href="#catalogue" class="spotlight-cta">EXPLORE CATALOGUE →</a></div><div class="spotlight-art" aria-hidden="true"><span>▶</span><small>DISCOVER · SAVE · ENJOY</small></div></section>
-<section class="section" id="catalogue"><div class="section-heading"><div><p class="eyebrow">FIND YOUR NEXT WATCH</p><h2>Explore CineVault</h2></div></div>
-<div class="view-tabs" role="group" aria-label="Catalogue views"><button class="view-tab active" data-view="latest">Latest</button><button class="view-tab" data-view="trending">Trending</button><button class="view-tab" data-view="top">Top Rated</button><button class="view-tab" data-view="watchlist" id="my-list">♥ My Watchlist</button></div>
-<div class="category-tabs" role="group" aria-label="Categories"><button class="category-tab active" data-category="All">All</button><button class="category-tab" data-category="Bollywood">Bollywood</button><button class="category-tab" data-category="Hollywood">Hollywood</button><button class="category-tab" data-category="South">South Indian</button><button class="category-tab" data-category="Web Series">Web Series</button><button class="category-tab" data-category="Anime">Anime</button></div>
-<div class="filter-row"><label>Genre <select id="genreFilter"><option value="All">All genres</option></select></label><label>Year <select id="yearFilter"><option value="All">All years</option></select></label><button id="clearFilters" class="clear-filter" type="button">Clear filters</button></div>
-<div class="section-heading results-heading"><h2 id="resultsTitle">Latest titles</h2></div><div class="movie-grid" id="movieGrid"><div class="empty-state">Loading catalogue…</div></div>
+<section class="hero" id="browse">
+  <div class="hero-shade"></div>
+  <div class="hero-inner">
+    <div class="hero-kicker"><span class="live-dot"></span> THE WORLD OF ENTERTAINMENT</div>
+    <h1>Find your next<br><span>favourite movie.</span></h1>
+    <p class="hero-copy">A universe of stories, all in one place. Discover films and series worth watching.</p>
+    <form class="search" id="searchForm" role="search"><label class="sr-only" for="searchInput">Search movies and series</label><span class="search-icon">⌕</span><input id="searchInput" type="search" placeholder="Search movies, series, genres..." autocomplete="off"><button type="submit">SEARCH <span>→</span></button></form>
+    <p class="search-hint" id="searchStatus" aria-live="polite">Loading CineVault catalogue…</p>
+    <div class="hero-tags"><span>Bollywood</span><span>Hollywood</span><span>South Indian</span><span>Anime</span></div>
+  </div>
+  <div class="hero-bottom"><span>CURATED FOR MOVIE LOVERS</span><span>SCROLL TO EXPLORE ↓</span></div>
 </section>
-<section class="notice"><span class="notice-dot"></span><div><b>CineVault catalogue</b><p>IMDb ratings and movie metadata are displayed when available. Viewing links should only be added where distribution is authorized.</p></div></section>
-</main><footer><a class="footer-brand" href="./index.html">CINEVAULT</a><span>Discover stories. Explore responsibly.</span></footer>
+<section class="quick-categories" aria-label="Browse categories">
+  <a href="#catalogue" class="quick-category" data-category="Bollywood"><span class="quick-symbol">✦</span><span><b>Bollywood</b><small>Indian cinema</small></span><i>↗</i></a>
+  <a href="#catalogue" class="quick-category" data-category="Hollywood"><span class="quick-symbol">◈</span><span><b>Hollywood</b><small>Global blockbusters</small></span><i>↗</i></a>
+  <a href="#catalogue" class="quick-category" data-category="South"><span class="quick-symbol">✧</span><span><b>South Indian</b><small>Stories & action</small></span><i>↗</i></a>
+  <a href="#catalogue" class="quick-category" data-category="Anime"><span class="quick-symbol">❖</span><span><b>Anime</b><small>Animated worlds</small></span><i>↗</i></a>
+</section>
+<section class="section" id="catalogue">
+  <div class="section-heading"><div><p class="eyebrow">PICK YOUR NEXT WATCH</p><h2>Explore the collection<span>.</span></h2></div><span class="section-side-note">A GOOD STORY NEVER GETS OLD</span></div>
+  <div class="view-tabs" role="group" aria-label="Catalogue views"><button class="view-tab active" data-view="latest">Latest</button><button class="view-tab" data-view="trending">Trending</button><button class="view-tab" data-view="top">Top IMDb</button><button class="view-tab" data-view="watchlist" id="my-list">♥ Watchlist</button></div>
+  <div class="category-tabs" role="group" aria-label="Categories"><button class="category-tab active" data-category="All">All titles</button><button class="category-tab" data-category="Bollywood">Bollywood</button><button class="category-tab" data-category="Hollywood">Hollywood</button><button class="category-tab" data-category="South">South Indian</button><button class="category-tab" data-category="Web Series">Web Series</button><button class="category-tab" data-category="Anime">Anime</button></div>
+  <div class="filter-row"><label>GENRE <select id="genreFilter"><option value="All">All genres</option></select></label><label>YEAR <select id="yearFilter"><option value="All">All years</option></select></label><button id="clearFilters" class="clear-filter" type="button">↺ Reset filters</button></div>
+  <div class="section-heading results-heading"><h2 id="resultsTitle">Latest titles</h2><span class="section-side-note">UPDATED COLLECTION</span></div>
+  <div class="movie-grid" id="movieGrid"><div class="empty-state">Loading catalogue…</div></div>
+</section>
+<section class="bottom-banner"><div><p class="eyebrow">YOUR PERSONAL MOVIE SPACE</p><h2>More stories.<br><span>More to discover.</span></h2><p>Save the titles you love and build your own watchlist.</p></div><a href="#catalogue" class="banner-cta">BROWSE COLLECTION <span>↗</span></a><div class="banner-orbit">CV</div></section>
+<section class="notice"><span class="notice-dot"></span><div><b>Watch responsibly</b><p>CineVault is a movie discovery catalogue. Viewing links are shown only when authorized distribution links are provided.</p></div></section>
+</main>
+<footer><a class="footer-brand" href="./index.html">CINE<span>VAULT</span></a><span>Made for the love of cinema.</span><a href="#browse">BACK TO TOP ↑</a></footer>
 </body></html>
